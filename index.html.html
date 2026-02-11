@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>تطبيق المندوب</title>
+    <style>
+        :root { --bg: #f0f2f5; --card: #ffffff; --text: #333; --primary: #1976D2; --whatsapp: #25D366; --danger: #d32f2f; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); color: var(--text); padding: 10px; margin: 0; }
+        .dashboard { background: var(--primary); color: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; display: flex; justify-content: space-around; text-align: center; }
+        .dashboard b { display: block; font-size: 20px; }
+        .card { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; border-right: 5px solid var(--primary); }
+        .note-text { font-size: 13px; color: #d32f2f; background: #fff1f0; padding: 5px; border-radius: 5px; margin-top: 5px; cursor: pointer; border: 1px dashed #ffa39e; display: block; }
+        .action-btns { display: flex; gap: 10px; }
+        .btn-call { background: #4CAF50; color: white; text-decoration: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .btn-whatsapp { background: var(--whatsapp); color: white; text-decoration: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .btn-done { background: var(--danger); color: white; border: none; padding: 10px; border-radius: 8px; cursor: pointer; }
+        #adminSection { display: none; background: #eee; padding: 15px; border-radius: 10px; margin-top: 10px; }
+        input, select, textarea { width: 100%; padding: 10px; margin-bottom: 10px; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div>المتبقي <b id="remainingCount">0</b></div>
+    <div>الإنجاز <b id="progressPercent">0%</b></div>
+</div>
+
+<div id="ordersList"></div>
+
+<button onclick="toggleAdmin()" style="width:100%; padding:15px; background:var(--primary); color:white; border:none; border-radius:10px; margin-top:10px;">⚙️ إدارة الطلبات والمناطق</button>
+
+<div id="adminSection">
+    <h3>إضافة زبون</h3>
+    <input type="text" id="cName" placeholder="الاسم">
+    <input type="tel" id="cPhone" placeholder="الهاتف">
+    <select id="areaSelect"><option value="">اختر المنطقة</option></select>
+    <textarea id="cNote" placeholder="ملاحظات"></textarea>
+    <button onclick="addOrder()" style="width:100%; padding:10px; background:green; color:white; border:none;">حفظ الزبون</button>
+    <hr>
+    <h3>إضافة منطقة</h3>
+    <input type="text" id="areaTitle" placeholder="اسم المنطقة">
+    <input type="number" id="areaCode" placeholder="رقم الترتيب">
+    <button onclick="addArea()" style="width:100%; padding:10px; background:#666; color:white; border:none;">حفظ المنطقة</button>
+</div>
+
+<script>
+    let areas = JSON.parse(localStorage.getItem('delivery_areas')) || {};
+    let orders = JSON.parse(localStorage.getItem('delivery_orders')) || [];
+
+    function toggleAdmin() { let s = document.getElementById('adminSection'); s.style.display = s.style.display === 'none' ? 'block' : 'none'; updateSelect(); }
+
+    function addArea() {
+        let n = document.getElementById('areaTitle').value;
+        let c = document.getElementById('areaCode').value;
+        if(n && c) { areas[n] = parseInt(c); localStorage.setItem('delivery_areas', JSON.stringify(areas)); updateSelect(); alert("تم حفظ المنطقة"); }
+    }
+
+    function updateSelect() {
+        let s = document.getElementById('areaSelect');
+        s.innerHTML = '<option value="">اختر المنطقة</option>';
+        for(let a in areas) s.innerHTML += `<option value="${a}">${a}</option>`;
+    }
+
+    function addOrder() {
+        let n = document.getElementById('cName').value;
+        let p = document.getElementById('cPhone').value;
+        let a = document.getElementById('areaSelect').value;
+        let nt = document.getElementById('cNote').value;
+        if(n && p && a) {
+            orders.push({id: Date.now(), name: n, phone: p, area: a, note: nt, code: areas[a]});
+            localStorage.setItem('delivery_orders', JSON.stringify(orders));
+            render();
+            alert("تمت الإضافة");
+        }
+    }
+
+    function editNote(id) {
+        let o = orders.find(x => x.id === id);
+        let n = prompt("تعديل الملاحظة:", o.note);
+        if(n !== null) { o.note = n; localStorage.setItem('delivery_orders', JSON.stringify(orders)); render(); }
+    }
+
+    function markDone(id, name) {
+        orders = orders.filter(o => o.id !== id);
+        localStorage.setItem('delivery_orders', JSON.stringify(orders));
+        render();
+        let msg = new SpeechSynthesisUtterance("تم التوصيل لـ " + name);
+        msg.lang = 'ar-SA';
+        window.speechSynthesis.speak(msg);
+    }
+
+    function render() {
+        let list = document.getElementById('ordersList');
+        list.innerHTML = '';
+        orders.sort((a,b) => a.code - b.code);
+        orders.forEach(o => {
+            let waPhone = o.phone.startsWith('0') ? '964' + o.phone.substring(1) : o.phone;
+            list.innerHTML += `
+                <div class="card">
+                    <div style="flex:1">
+                        <b>${o.name}</b><br><small>📍 ${o.area}</small>
+                        <span class="note-text" onclick="editNote(${o.id})">${o.note || '+ ملاحظة'}</span>
+                    </div>
+                    <div class="action-btns">
+                        <a href="https://wa.me/${waPhone}?text=السلام عليكم" class="btn btn-whatsapp">💬</a>
+                        <a href="tel:${o.phone}" class="btn btn-call">📞</a>
+                        <button class="btn btn-done" onclick="markDone(${o.id}, '${o.name}')">تم</button>
+                    </div>
+                </div>`;
+        });
+        document.getElementById('remainingCount').innerText = orders.length;
+    }
+    render();
+</script>
+</body>
+</html>
